@@ -1,0 +1,1 @@
+{ "name": "My Passbook", "short_name": "Passbook", "start_url": "/", "display": "standalone", "background_color": "#eef3ef", "theme_color": "#1d2a6d" }
