@@ -7,6 +7,9 @@ create table if not exists public.entries (
 
 alter table public.entries enable row level security;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.entries to authenticated;
+
 create policy "Users can read their own entries"
   on public.entries for select
   using (auth.uid() = user_id);

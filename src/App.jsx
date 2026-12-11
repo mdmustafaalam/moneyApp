@@ -193,7 +193,7 @@ export default function App() {
 
   return (
     <main>
-      <header><p>Money in hand</p><h1>{money(balance)}</h1><div className="owe"><span>You have to pay <b>{money(toPay)}</b></span><span>You will get <b>{money(toGet)}</b></span></div></header>
+      <header><p>Money in hand</p><h1>{money(balance)}</h1><div className="owe"><button type="button" aria-pressed={filter === 'borrow'} onClick={() => setFilter('borrow')}>You have to pay <b>{money(toPay)}</b></button><button type="button" aria-pressed={filter === 'lend'} onClick={() => setFilter('lend')}>You will get <b>{money(toGet)}</b></button></div></header>
       {supabase && <section className="sync-panel">
         <div className="sync-heading"><b>{user ? user.email : 'Sync your passbook'}</b><small>{syncStatus}</small></div>
         {user ? <button type="button" onClick={signOut}>Sign out</button> : <form className="auth-form" onSubmit={authenticate}>

@@ -27,7 +27,9 @@ header::after { content: ''; position: absolute; width: 250px; height: 250px; to
 header p { color: rgba(255,255,255,.72); font-size: 14px; font-weight: 600; letter-spacing: .04em; }
 h1 { position: relative; z-index: 1; margin: 7px 0 24px; font: 800 clamp(2.25rem, 8vw, 3.4rem)/1.08 'Manrope', sans-serif; letter-spacing: -.055em; overflow-wrap: anywhere; }
 .owe { display: flex; flex-wrap: wrap; gap: 12px 28px; color: rgba(255,255,255,.74); font-size: 13px; }
-.owe span { display: flex; flex-direction: column; gap: 4px; }
+.owe button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 0; padding: 0; border: 0; background: transparent; color: rgba(255,255,255,.74); text-align: left; font-size: 13px; font-weight: 500; }
+.owe button:hover { transform: none; color: #fff; }
+.owe button:focus-visible { outline: 2px solid white; outline-offset: 5px; }
 .owe b { color: #fff; font-size: 15px; }
 form, section { display: grid; gap: 15px; margin-top: 20px; padding: 22px; border: 1px solid rgba(225,231,225,.8); border-radius: 20px; background: var(--paper); box-shadow: var(--shadow); }
 input, button, label { min-height: 46px; border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; background: #fff; color: var(--ink); }
