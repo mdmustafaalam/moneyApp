@@ -48,6 +48,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const syncing = useRef(false)
   const syncAgain = useRef(false)
+  const syncEpoch = useRef(0)
 
   const commit = useCallback((next) => {
     const value = typeof next === 'function' ? next(itemsRef.current) : next
@@ -61,6 +62,7 @@ export default function App() {
     if (!supabase || !account) return
     if (!navigator.onLine) { setSyncStatus('Offline · changes saved on this device'); return }
     if (syncing.current) { syncAgain.current = true; return }
+    const epoch = syncEpoch.current
     syncing.current = true
     setSyncStatus('Syncing…')
     try {
@@ -73,6 +75,7 @@ export default function App() {
           remote.push(...data.map((row) => ({ ...row.data, id: row.id })))
           if (data.length < 1000) break
         }
+        if (epoch !== syncEpoch.current) return
         const merged = mergeEntries(itemsRef.current, remote)
         if (JSON.stringify(merged) !== JSON.stringify(itemsRef.current)) commit(merged)
         for (let from = 0; from < merged.length; from += 500) {
@@ -83,9 +86,9 @@ export default function App() {
         // A local edit during the network round trip schedules another merge/upload.
         if (itemsRef.current.some((item) => !remote.some((row) => row.id === item.id && row.updated === item.updated))) syncAgain.current = true
       } while (syncAgain.current && navigator.onLine)
-      setSyncStatus('Synced just now')
+      if (epoch === syncEpoch.current) setSyncStatus('Synced just now')
     } catch (error) {
-      setSyncStatus(`Sync paused · ${error.message || 'check connection'}`)
+      if (epoch === syncEpoch.current) setSyncStatus(`Sync paused · ${error.message || 'check connection'}`)
     } finally {
       syncing.current = false
     }
@@ -138,9 +141,24 @@ export default function App() {
   }
   async function signOut() {
     if (!supabase) return
-    await supabase.auth.signOut()
-    setUser(null)
-    setSyncStatus('Signed out · entries remain on this device')
+    setBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+      syncEpoch.current += 1
+      syncAgain.current = false
+      localStorage.removeItem(KEY)
+      localStorage.removeItem(OWNER_KEY)
+      itemsRef.current = []
+      setItems([])
+      setForm(blank('expense'))
+      setUser(null)
+      setSyncStatus('Signed out · local entries cleared')
+    } catch (error) {
+      setAuthError(error.message || 'Could not sign out.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const visibleItems = items.filter((i) => !i.deleted)
@@ -196,7 +214,7 @@ export default function App() {
       <header><p>Money in hand</p><h1>{money(balance)}</h1><div className="owe"><button type="button" aria-pressed={filter === 'borrow'} onClick={() => setFilter('borrow')}>You have to pay <b>{money(toPay)}</b></button><button type="button" aria-pressed={filter === 'lend'} onClick={() => setFilter('lend')}>You will get <b>{money(toGet)}</b></button></div></header>
       {supabase && <section className="sync-panel">
         <div className="sync-heading"><b>{user ? user.email : 'Sync your passbook'}</b><small>{syncStatus}</small></div>
-        {user ? <button type="button" onClick={signOut}>Sign out</button> : <form className="auth-form" onSubmit={authenticate}>
+        {user ? <button type="button" disabled={busy} onClick={signOut}>Sign out</button> : <form className="auth-form" onSubmit={authenticate}>
           <input type="email" autoComplete="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input type="password" autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} minLength="6" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {authError && <p className="auth-error" role="alert">{authError}</p>}
@@ -204,6 +222,7 @@ export default function App() {
           <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'sign-up' ? 'sign-in' : 'sign-up'); setAuthError('') }}>{authMode === 'sign-up' ? 'Have an account? Sign in' : 'New here? Create account'}</button>
         </form>}
       </section>}
+      {(!supabase || user) && <>
       <form onSubmit={save}>
         <div className="tabs">{Object.entries(TYPES).map(([k, v]) => <button type="button" key={k} className={form.type === k ? 'on' : ''} onClick={() => setForm({ ...form, type: k })}>{v}</button>)}</div>
         <input type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="Amount (₹)" value={form.amount} onChange={set('amount')} />
@@ -232,6 +251,7 @@ export default function App() {
         })}</ul>
       </section>
       <footer><button onClick={backup}>Download backup</button><label>Restore backup<input type="file" accept=".json" hidden onChange={restore} /></label></footer>
+      </>}
       {payment && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPayment(null) }}><section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
         <button type="button" className="modal-close" aria-label="Close" onClick={() => setPayment(null)}>×</button><p className="modal-kicker">{payment.type === 'borrow' ? 'Loan repayment' : 'Loan received'}</p><h2 id="payment-title">{payment.type === 'borrow' ? 'Record a repayment' : 'Record money received'}</h2><p className="modal-remaining">Remaining balance <strong>{money(payment.amount)}</strong></p>
         <form className="payment-form" onSubmit={recordPayment}><label htmlFor="payment-amount">Amount</label><input id="payment-amount" type="number" inputMode="decimal" min="0.01" max={payment.amount} step="0.01" required autoFocus placeholder="0.00" value={paymentAmount} onChange={(e) => { setPaymentAmount(e.target.value); setPaymentError('') }} />{paymentError && <p className="payment-error" role="alert">{paymentError}</p>}<div className="modal-actions"><button type="button" onClick={() => setPayment(null)}>Cancel</button><button type="submit" className="primary">{payment.type === 'borrow' ? 'Save repayment' : 'Save received'}</button></div></form>
