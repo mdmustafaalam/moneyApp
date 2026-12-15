@@ -212,11 +212,13 @@ export default function App() {
   }
   function openPayment(item) { setPayment(item); setPaymentAmount(''); setPaymentError('') }
   function backup() {
+    if (requireSignIn()) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(itemsRef.current, null, 2)], { type: 'application/json' }))
     a.download = `passbook-${today()}.json`; a.click(); URL.revokeObjectURL(a.href)
   }
   async function restore(e) {
+    if (requireSignIn()) { e.target.value = ''; return }
     const file = e.target.files[0]; e.target.value = ''
     if (!file) return
     try {
@@ -290,7 +292,7 @@ export default function App() {
           </li>
         })}</ul>
       </section>
-      <footer><button onClick={backup}>Download backup</button><label>Restore backup<input type="file" accept=".json" hidden onChange={restore} /></label></footer>
+      <footer><button onClick={backup}>Download backup</button><label onClick={(e) => { if (requireSignIn()) e.preventDefault() }}>Restore backup<input type="file" accept=".json" hidden onChange={restore} /></label></footer>
       <nav className="bottom-nav" aria-label="Quick navigation"><button type="button" className={`bottom-nav-item ${activeNav === 'home' ? 'active' : ''}`} onClick={() => { setActiveNav('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><span>⌂</span><small>Home</small></button><button type="button" className={`bottom-nav-item ${activeNav === 'activity' ? 'active' : ''}`} onClick={() => { setActiveNav('activity'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>▤</span><small>Activity</small></button><button type="button" className="bottom-nav-add" aria-label="Add an entry" onClick={() => { setActiveNav('add'); document.getElementById('add-entry')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>＋</button><button type="button" className={`bottom-nav-item ${activeNav === 'income' ? 'active' : ''}`} onClick={() => { setActiveNav('income'); setFilter('salary'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>↗</span><small>Income</small></button><button type="button" className={`bottom-nav-item ${activeNav === 'spending' ? 'active' : ''}`} onClick={() => { setActiveNav('spending'); setFilter('expense'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>↘</span><small>Spending</small></button></nav>
       {payment && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPayment(null) }}><section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
         <button type="button" className="modal-close" aria-label="Close" onClick={() => setPayment(null)}>×</button><p className="modal-kicker">{payment.type === 'borrow' ? 'Loan repayment' : 'Loan received'}</p><h2 id="payment-title">{payment.type === 'borrow' ? 'Record a repayment' : 'Record money received'}</h2><p className="modal-remaining">Remaining balance <strong>{money(payment.amount)}</strong></p>
