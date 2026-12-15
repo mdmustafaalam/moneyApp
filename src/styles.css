@@ -3,13 +3,13 @@
 :root {
   font-family: 'DM Sans', sans-serif;
   color: #192923;
-  background: #f4f6f2;
+  background: #f3f6f4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --ink: #192923;
   --muted: #76827b;
   --paper: #fff;
-  --canvas: #f4f6f2;
+  --canvas: #f3f6f4;
   --line: #e5eae5;
   --green: #1e7957;
   --green-soft: #e8f4ed;
@@ -19,7 +19,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 50% -20%, #e6f0e9 0, transparent 40%), var(--canvas); color: var(--ink); }
+body { min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 12% 5%, rgba(113, 181, 139, .2), transparent 30%), radial-gradient(ellipse at 92% 32%, rgba(179, 208, 187, .25), transparent 28%), linear-gradient(145deg, #f7f9f7 0%, #edf3ef 52%, #f5f7f4 100%); background-attachment: fixed; color: var(--ink); }
 button, input, label { font: inherit; }
 main { max-width: 720px; margin: 0 auto; padding: 28px 22px calc(36px + env(safe-area-inset-bottom)); }
 header { position: relative; overflow: hidden; padding: 30px 34px; border-radius: 24px; background: linear-gradient(125deg, #173e31 0%, #205840 58%, #2a6c4b 100%); color: #fff; box-shadow: 0 18px 40px rgba(23, 62, 49, .19); }
@@ -103,7 +103,11 @@ button:disabled { opacity: .6; cursor: wait; }
 .auth-modal { position: relative; width: min(100%, 420px); gap: 11px; margin: 0; padding: 30px; border: 1px solid rgba(255,255,255,.7); border-radius: 22px; background: var(--paper); box-shadow: 0 24px 70px rgba(12, 30, 20, .25); }
 .auth-modal h2 { padding-right: 25px; font: 800 23px/1.25 'Manrope', sans-serif; letter-spacing: -.03em; }
 .auth-intro { margin-bottom: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.auth-modal .auth-form { gap: 10px; }
+.auth-modal .auth-form { grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+.auth-modal .auth-form > input,
+.auth-modal .auth-form > button,
+.auth-modal .auth-form > .auth-error { grid-column: 1 / -1; width: 100%; }
+.auth-modal .auth-form > input { display: block; min-width: 0; }
 .auth-modal .text-button { min-height: 38px; }
 
 @media (min-width: 700px) {
