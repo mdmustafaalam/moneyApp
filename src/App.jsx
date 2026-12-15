@@ -46,6 +46,7 @@ export default function App() {
   const [authError, setAuthError] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [activeNav, setActiveNav] = useState('home')
   const [syncStatus, setSyncStatus] = useState(supabase ? 'Offline ready' : 'Local only · add Supabase settings to enable sync')
   const [busy, setBusy] = useState(false)
   const syncing = useRef(false)
@@ -224,13 +225,20 @@ export default function App() {
 
   return (
     <main>
-      {supabase && <nav className="account-bar" aria-label="Account">
-        {user ? <div className="account-wrap" ref={accountMenuRef}>
+      <nav className="account-bar" aria-label="Main navigation">
+        <a className="app-brand" href="#dashboard" onClick={(e) => { e.preventDefault(); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="app-brand-mark">₹</span><span>Mint<span className="brand-light">Money</span></span></a>
+        {supabase && (user ? <div className="account-wrap" ref={accountMenuRef}>
           <button type="button" className="avatar-button" aria-label={`Account for ${user.email}`} aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}>{(user.email?.trim()[0] || '?').toUpperCase()}</button>
           {accountOpen && <div className="account-menu" role="menu"><b className="account-email">{user.email}</b><span className="account-status">{syncStatus}</span><button role="menuitem" type="button" disabled={busy} onClick={signOut}>Sign out</button></div>}
-        </div> : <button type="button" className="signin-trigger" onClick={() => { setAuthOpen(true); setAuthError('') }}>Sign in</button>}
-      </nav>}
-      <header><p>Money in hand</p><h1>{money(balance)}</h1><div className="owe"><button type="button" aria-pressed={filter === 'borrow'} onClick={() => setFilter('borrow')}>You have to pay <b>{money(toPay)}</b></button><button type="button" aria-pressed={filter === 'lend'} onClick={() => setFilter('lend')}>You will get <b>{money(toGet)}</b></button></div></header>
+        </div> : <button type="button" className="signin-trigger" onClick={() => { setAuthOpen(true); setAuthError('') }}>Sign in</button>)}
+      </nav>
+      <div id="dashboard" className="dashboard-content">
+      <header className="balance-card"><div className="balance-label"><span className="balance-icon">₹</span><p>Money in hand</p></div><p className="balance-amount-label">Available balance</p><h1>{money(balance)}</h1><div className="balance-foot"><span><i /> Your passbook at a glance</span><span className="balance-decoration">✦</span></div></header>
+      <div className="summary-grid" aria-label="Loans summary">
+        <button type="button" className="summary-card pay-card" aria-pressed={filter === 'borrow'} onClick={() => { setFilter('borrow'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="summary-icon">↗</span><span className="summary-label">You have to pay</span><b>{money(toPay)}</b><small>Outstanding</small></button>
+        <button type="button" className="summary-card get-card" aria-pressed={filter === 'lend'} onClick={() => { setFilter('lend'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="summary-icon">↙</span><span className="summary-label">You will get</span><b>{money(toGet)}</b><small>Coming your way</small></button>
+      </div>
+      </div>
       {supabase && !user && authOpen && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setAuthOpen(false) }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button type="button" className="modal-close" aria-label="Close" onClick={() => setAuthOpen(false)}>×</button>
         <div className="auth-brand" aria-hidden="true"><span className="brand-mark">₹</span><span className="brand-orbit brand-orbit-one" /><span className="brand-orbit brand-orbit-two" /><span className="brand-spark">✦</span></div>
@@ -245,7 +253,8 @@ export default function App() {
         </form>
       </section></div>}
       {(!supabase || user) && <>
-      <form onSubmit={save}>
+      <form id="add-entry" className="entry-form" onSubmit={save}>
+        <div className="section-heading"><div><p className="section-eyebrow">YOUR PASSBOOK</p><h2>{form.id ? 'Edit entry' : 'Add an entry'}</h2></div><span className="heading-icon">＋</span></div>
         <div className="tabs">{Object.entries(TYPES).map(([k, v]) => <button type="button" key={k} className={form.type === k ? 'on' : ''} onClick={() => setForm({ ...form, type: k })}>{v}</button>)}</div>
         <input type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="Amount (₹)" value={form.amount} onChange={set('amount')} />
         <input type="date" required value={form.date} onChange={set('date')} />
@@ -253,7 +262,8 @@ export default function App() {
         <button className="primary">{form.id ? 'Save changes' : `Add ${TYPES[form.type].toLowerCase()}`}</button>
         {form.id && <button type="button" onClick={() => setForm(blank('expense'))}>Cancel</button>}
       </form>
-      <section>
+      <section id="activity" className="activity-section">
+        <div className="section-heading"><div><p className="section-eyebrow">YOUR MONEY STORY</p><h2>Transactions</h2></div><span className="activity-count">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}</span></div>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value || today().slice(0, 7))} />
         <div className="totals"><span>Salary <b className="in">{money(sum(inMonth, 'salary'))}</b></span><span>Spent <b className="out">{money(sum(inMonth, 'expense'))}</b></span></div>
         <div className="tabs">{Object.entries({ all: 'All', ...TYPES }).map(([k, v]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{v}</button>)}</div>
@@ -274,6 +284,7 @@ export default function App() {
       </section>
       <footer><button onClick={backup}>Download backup</button><label>Restore backup<input type="file" accept=".json" hidden onChange={restore} /></label></footer>
       </>}
+      {(!supabase || user) && <nav className="bottom-nav" aria-label="Quick navigation"><button type="button" className={`bottom-nav-item ${activeNav === 'home' ? 'active' : ''}`} onClick={() => { setActiveNav('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><span>⌂</span><small>Home</small></button><button type="button" className={`bottom-nav-item ${activeNav === 'activity' ? 'active' : ''}`} onClick={() => { setActiveNav('activity'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>▤</span><small>Activity</small></button><button type="button" className="bottom-nav-add" aria-label="Add an entry" onClick={() => { setActiveNav('add'); document.getElementById('add-entry')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>＋</button><button type="button" className={`bottom-nav-item ${activeNav === 'income' ? 'active' : ''}`} onClick={() => { setActiveNav('income'); setFilter('salary'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>↗</span><small>Income</small></button><button type="button" className={`bottom-nav-item ${activeNav === 'spending' ? 'active' : ''}`} onClick={() => { setActiveNav('spending'); setFilter('expense'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span>↘</span><small>Spending</small></button></nav>}
       {payment && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPayment(null) }}><section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
         <button type="button" className="modal-close" aria-label="Close" onClick={() => setPayment(null)}>×</button><p className="modal-kicker">{payment.type === 'borrow' ? 'Loan repayment' : 'Loan received'}</p><h2 id="payment-title">{payment.type === 'borrow' ? 'Record a repayment' : 'Record money received'}</h2><p className="modal-remaining">Remaining balance <strong>{money(payment.amount)}</strong></p>
         <form className="payment-form" onSubmit={recordPayment}><label htmlFor="payment-amount">Amount</label><input id="payment-amount" type="number" inputMode="decimal" min="0.01" max={payment.amount} step="0.01" required autoFocus placeholder="0.00" value={paymentAmount} onChange={(e) => { setPaymentAmount(e.target.value); setPaymentError('') }} />{paymentError && <p className="payment-error" role="alert">{paymentError}</p>}<div className="modal-actions"><button type="button" onClick={() => setPayment(null)}>Cancel</button><button type="submit" className="primary">{payment.type === 'borrow' ? 'Save repayment' : 'Save received'}</button></div></form>
