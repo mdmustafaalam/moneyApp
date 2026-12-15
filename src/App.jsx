@@ -44,11 +44,14 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [authMode, setAuthMode] = useState('sign-in')
   const [authError, setAuthError] = useState('')
+  const [authOpen, setAuthOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [syncStatus, setSyncStatus] = useState(supabase ? 'Offline ready' : 'Local only · add Supabase settings to enable sync')
   const [busy, setBusy] = useState(false)
   const syncing = useRef(false)
   const syncAgain = useRef(false)
   const syncEpoch = useRef(0)
+  const accountMenuRef = useRef(null)
 
   const commit = useCallback((next) => {
     const value = typeof next === 'function' ? next(itemsRef.current) : next
@@ -106,6 +109,15 @@ export default function App() {
     })
     return () => listener.subscription.unsubscribe()
   }, [])
+  useEffect(() => {
+    if (!accountOpen) return
+    const closeOutside = (event) => { if (!accountMenuRef.current?.contains(event.target)) setAccountOpen(false) }
+    const closeEscape = (event) => { if (event.key === 'Escape') setAccountOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeEscape)
+    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeEscape) }
+  }, [accountOpen])
+  useEffect(() => { if (user) setAuthOpen(false); else setAccountOpen(false) }, [user])
   useEffect(() => { if (user) sync(user) }, [items, user, sync])
   useEffect(() => {
     if (!user) return
@@ -153,6 +165,7 @@ export default function App() {
       setItems([])
       setForm(blank('expense'))
       setUser(null)
+      setAccountOpen(false)
       setSyncStatus('Signed out · local entries cleared')
     } catch (error) {
       setAuthError(error.message || 'Could not sign out.')
@@ -211,17 +224,24 @@ export default function App() {
 
   return (
     <main>
+      {supabase && <nav className="account-bar" aria-label="Account">
+        {user ? <div className="account-wrap" ref={accountMenuRef}>
+          <button type="button" className="avatar-button" aria-label={`Account for ${user.email}`} aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}>{(user.email?.trim()[0] || '?').toUpperCase()}</button>
+          {accountOpen && <div className="account-menu" role="menu"><b className="account-email">{user.email}</b><span className="account-status">{syncStatus}</span><button role="menuitem" type="button" disabled={busy} onClick={signOut}>Sign out</button></div>}
+        </div> : <button type="button" className="signin-trigger" onClick={() => { setAuthOpen(true); setAuthError('') }}>Sign in</button>}
+      </nav>}
       <header><p>Money in hand</p><h1>{money(balance)}</h1><div className="owe"><button type="button" aria-pressed={filter === 'borrow'} onClick={() => setFilter('borrow')}>You have to pay <b>{money(toPay)}</b></button><button type="button" aria-pressed={filter === 'lend'} onClick={() => setFilter('lend')}>You will get <b>{money(toGet)}</b></button></div></header>
-      {supabase && <section className="sync-panel">
-        <div className="sync-heading"><b>{user ? user.email : 'Sync your passbook'}</b><small>{syncStatus}</small></div>
-        {user ? <button type="button" disabled={busy} onClick={signOut}>Sign out</button> : <form className="auth-form" onSubmit={authenticate}>
+      {supabase && !user && authOpen && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setAuthOpen(false) }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <button type="button" className="modal-close" aria-label="Close" onClick={() => setAuthOpen(false)}>×</button>
+        <p className="modal-kicker">Passbook sync</p><h2 id="auth-title">{authMode === 'sign-up' ? 'Create your account' : 'Welcome back'}</h2><p className="auth-intro">Sign in to keep your passbook safely synced across your devices.</p>
+        <form className="auth-form" onSubmit={authenticate}>
           <input type="email" autoComplete="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input type="password" autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} minLength="6" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {authError && <p className="auth-error" role="alert">{authError}</p>}
           <button className="primary" disabled={busy}>{busy ? 'Please wait…' : authMode === 'sign-up' ? 'Create account' : 'Sign in'}</button>
           <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'sign-up' ? 'sign-in' : 'sign-up'); setAuthError('') }}>{authMode === 'sign-up' ? 'Have an account? Sign in' : 'New here? Create account'}</button>
-        </form>}
-      </section>}
+        </form>
+      </section></div>}
       {(!supabase || user) && <>
       <form onSubmit={save}>
         <div className="tabs">{Object.entries(TYPES).map(([k, v]) => <button type="button" key={k} className={form.type === k ? 'on' : ''} onClick={() => setForm({ ...form, type: k })}>{v}</button>)}</div>
