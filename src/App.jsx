@@ -175,6 +175,13 @@ export default function App() {
     }
   }
 
+  function requireSignIn() {
+    if (user) return false
+    setAuthError(supabase ? 'Sign in first to add or change passbook entries.' : 'Sign-in is unavailable until cloud sync is configured.')
+    setAuthOpen(true)
+    return true
+  }
+
   const visibleItems = items.filter((i) => !i.deleted)
   const sum = (list, type) => list.filter((i) => i.type === type).reduce((s, i) => s + Number(i.amount || 0), 0)
   const open = visibleItems.filter((i) => !i.settled)
@@ -187,6 +194,7 @@ export default function App() {
 
   function save(e) {
     e.preventDefault()
+    if (requireSignIn()) return
     const amount = Number(form.amount)
     if (!(amount > 0)) return
     const entry = { ...form, amount, id: form.id || Date.now().toString(36), updated: stamp() }
@@ -195,6 +203,7 @@ export default function App() {
   }
   function recordPayment(e) {
     e.preventDefault()
+    if (requireSignIn()) return
     const amount = Number(paymentAmount)
     if (!payment || !Number.isFinite(amount) || amount <= 0 || amount > payment.amount) { setPaymentError(`Enter an amount up to ${money(payment?.amount || 0)}.`); return }
     const remaining = Math.round((payment.amount - amount) * 100) / 100
@@ -239,18 +248,18 @@ export default function App() {
         <button type="button" className="summary-card get-card" aria-pressed={filter === 'lend'} onClick={() => { setFilter('lend'); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="summary-icon">↙</span><span className="summary-label">You will get</span><b>{money(toGet)}</b><small>Coming your way</small></button>
       </div>
       </div>
-      {supabase && !user && authOpen && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setAuthOpen(false) }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      {!user && authOpen && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setAuthOpen(false) }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button type="button" className="modal-close" aria-label="Close" onClick={() => setAuthOpen(false)}>×</button>
         <div className="auth-brand" aria-hidden="true"><span className="brand-mark">₹</span><span className="brand-orbit brand-orbit-one" /><span className="brand-orbit brand-orbit-two" /><span className="brand-spark">✦</span></div>
         <p className="modal-kicker">YOUR MONEY, IN SYNC</p><h2 id="auth-title">{authMode === 'sign-up' ? 'Start your passbook' : 'Welcome back'}</h2><p className="auth-intro">{authMode === 'sign-up' ? 'Create an account to keep your money records close, wherever you go.' : 'Pick up right where you left off. Sign in to see your passbook across devices.'}</p>
         <div className="auth-benefit"><span className="benefit-icon">✓</span><span><b>Always in sync</b><small>Your entries follow you across devices</small></span><span className="benefit-spark">✦</span></div>
-        <form className="auth-form" onSubmit={authenticate}>
+        {supabase ? <form className="auth-form" onSubmit={authenticate}>
           <input type="email" autoComplete="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input type="password" autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} minLength="6" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {authError && <p className="auth-error" role="alert">{authError}</p>}
           <button className="primary" disabled={busy}>{busy ? 'Please wait…' : authMode === 'sign-up' ? 'Create account' : 'Sign in'}</button>
           <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'sign-up' ? 'sign-in' : 'sign-up'); setAuthError('') }}>{authMode === 'sign-up' ? 'Have an account? Sign in' : 'New here? Create account'}</button>
-        </form>
+        </form> : <p className="auth-error" role="alert">{authError} Add your Supabase settings to enable sign-in and passbook sync.</p>}
       </section></div>}
       <form id="add-entry" className="entry-form" onSubmit={save}>
         <div className="section-heading"><div><p className="section-eyebrow">YOUR PASSBOOK</p><h2>{form.id ? 'Edit entry' : 'Add an entry'}</h2></div><span className="heading-icon">＋</span></div>
@@ -258,7 +267,7 @@ export default function App() {
         <input type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="Amount (₹)" value={form.amount} onChange={set('amount')} />
         <input type="date" required value={form.date} onChange={set('date')} />
         <input placeholder={isLoan(form.type) ? 'Person name' : 'Note (food, rent, travel…)'} required={isLoan(form.type)} value={form.note} onChange={set('note')} />
-        <button className="primary">{form.id ? 'Save changes' : `Add ${TYPES[form.type].toLowerCase()}`}</button>
+        <button className="primary" onClick={(e) => { if (requireSignIn()) e.preventDefault() }}>{form.id ? 'Save changes' : `Add ${TYPES[form.type].toLowerCase()}`}</button>
         {form.id && <button type="button" onClick={() => setForm(blank('expense'))}>Cancel</button>}
       </form>
       <section id="activity" className="activity-section">
@@ -273,10 +282,10 @@ export default function App() {
             <div><b>{i.note || TYPES[i.type]}</b><small>{TYPES[i.type]}, {i.date.split('-').reverse().join('/')}{i.repaidAmount ? ` · ${money(i.repaidAmount)} repaid` : ''}</small></div>
             <strong className={plus ? 'in' : 'out'}>{plus ? '+' : '−'}{money(i.amount)}</strong>
             <div className="actions">
-              {isLoan(i.type) && !i.settled && <button onClick={() => openPayment(i)}>{i.type === 'borrow' ? 'Repay' : 'Record received'}</button>}
-              {isLoan(i.type) && i.amount > 0 && <button onClick={() => commit((current) => current.map((x) => x.id === i.id ? { ...x, settled: !x.settled, updated: stamp() } : x))}>{i.settled ? 'Mark unpaid' : 'Mark paid'}</button>}
-              <button onClick={() => { setForm({ ...i, amount: String(i.amount) }); scrollTo(0, 0) }}>Edit</button>
-              <button onClick={() => confirm('Delete this entry?') && commit((current) => current.map((x) => x.id === i.id ? { ...x, deleted: true, updated: stamp() } : x))}>Delete</button>
+              {isLoan(i.type) && !i.settled && <button onClick={() => { if (!requireSignIn()) openPayment(i) }}>{i.type === 'borrow' ? 'Repay' : 'Record received'}</button>}
+              {isLoan(i.type) && i.amount > 0 && <button onClick={() => { if (!requireSignIn()) commit((current) => current.map((x) => x.id === i.id ? { ...x, settled: !x.settled, updated: stamp() } : x)) }}>{i.settled ? 'Mark unpaid' : 'Mark paid'}</button>}
+              <button onClick={() => { if (requireSignIn()) return; setForm({ ...i, amount: String(i.amount) }); scrollTo(0, 0) }}>Edit</button>
+              <button onClick={() => { if (!requireSignIn() && confirm('Delete this entry?')) commit((current) => current.map((x) => x.id === i.id ? { ...x, deleted: true, updated: stamp() } : x)) }}>Delete</button>
             </div>
           </li>
         })}</ul>
