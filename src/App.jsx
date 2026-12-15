@@ -47,12 +47,18 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [activeNav, setActiveNav] = useState('home')
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('money-app-theme') === 'dark')
   const [syncStatus, setSyncStatus] = useState(supabase ? 'Offline ready' : 'Local only · add Supabase settings to enable sync')
   const [busy, setBusy] = useState(false)
   const syncing = useRef(false)
   const syncAgain = useRef(false)
   const syncEpoch = useRef(0)
   const accountMenuRef = useRef(null)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
+    localStorage.setItem('money-app-theme', darkMode ? 'dark' : 'light')
+  }, [darkMode])
 
   const commit = useCallback((next) => {
     const value = typeof next === 'function' ? next(itemsRef.current) : next
@@ -238,10 +244,13 @@ export default function App() {
     <main>
       <nav className="account-bar" aria-label="Main navigation">
         <a className="app-brand" href="#dashboard" onClick={(e) => { e.preventDefault(); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="app-brand-mark">₹</span><span>Mint<span className="brand-light">Money</span></span></a>
+        <div className="account-actions">
+        <button type="button" className="theme-toggle" aria-label={`Switch to ${darkMode ? 'light' : 'dark'} mode`} title={`Switch to ${darkMode ? 'light' : 'dark'} mode`} onClick={() => setDarkMode((value) => !value)}><span aria-hidden="true">{darkMode ? '☀' : '☾'}</span></button>
         {supabase && (user ? <div className="account-wrap" ref={accountMenuRef}>
           <button type="button" className="avatar-button" aria-label={`Account for ${user.email}`} aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}>{(user.email?.trim()[0] || '?').toUpperCase()}</button>
           {accountOpen && <div className="account-menu" role="menu"><b className="account-email">{user.email}</b><span className="account-status">{syncStatus}</span><button role="menuitem" type="button" disabled={busy} onClick={signOut}>Sign out</button></div>}
         </div> : <button type="button" className="signin-trigger" onClick={() => { setAuthOpen(true); setAuthError('') }}>Sign in</button>)}
+        </div>
       </nav>
       <div id="dashboard" className="dashboard-content">
       <header className="balance-card"><div className="balance-label"><span className="balance-icon">₹</span><p>Money in hand</p></div><p className="balance-amount-label">Available balance</p><h1>{money(balance)}</h1><div className="balance-foot"><span><i /> Your passbook at a glance</span><span className="balance-decoration">✦</span></div></header>
